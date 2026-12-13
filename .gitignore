@@ -1,0 +1,24 @@
+# Environments & secrets
+.env
+*.env.local
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Databases & logs
+*.db
+*.db-wal
+*.db-shm
+*.jsonl
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+
+# Sandbox generated state
+sandbox_app/.git/
+sandbox_app/logs/
+sandbox_app/collectops.db*

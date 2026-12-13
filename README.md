@@ -6,6 +6,44 @@ ResolveAI is an AI-native product and engineering platform built with **FastAPI*
 
 > **New to the project?** Follow the step-by-step **[Local Windows Setup & Startup Guide](docs/LOCAL_SETUP_GUIDE.md)** for exact PowerShell commands, browser URLs, demo accounts, and troubleshooting.
 
+## High-Level Design (HLD)
+
+```mermaid
+flowchart TB
+    UI["React + TypeScript + Vite UI (Port 5173)"] -->|HTTPS / Vite Proxy + Bearer HMAC-SHA256| API["FastAPI Modular Monolith (Port 8000)"]
+
+    subgraph Core["Backend Core & Governance"]
+        AUTH["HMAC-SHA256 Auth & RBAC"]
+        ORCH["AgentOrchestrator (Bounded ReAct Loop)"]
+        PRD["PRD & Conflict Engine (17-Section + RULE-PRIV-PII)"]
+        KB["Knowledge Service (SQLite FTS5 + BM25 + OrgRules)"]
+        SCHED["Follow-up Scheduler (15s Loop + Simulated Notifications)"]
+        EVAL["20-Case Evaluation Runner"]
+    end
+
+    API --> AUTH
+    API --> ORCH
+    API --> PRD
+    API --> KB
+    API --> SCHED
+    API --> EVAL
+
+    ORCH --> LLM["LLMClient (OpenAI / Gemini / Replay Mode)"]
+    ORCH --> REG["ToolRegistry (Pydantic + Role Checks)"]
+    REG --> GW["Sandbox Security Gateway (Path, ?mode=ro SQL, shell=False)"]
+    GW --> SBX["CollectOps Sandbox (collectops.db, Logs, Git fix/*, pytest)"]
+
+    Core --> DB[("resolveai.db (SQLite WAL + FTS5 + Append-Only Audit Triggers)")]
+```
+
+- **Presentation Layer (`frontend/`)**: React + Vite workspace for live case triage, investigation diffs, 17-section PRD editing/diffs, conflict resolution, knowledge/rules management, ownership/follow-ups, and the 5-scenario Demo Lab + 20-case Evaluation view.
+- **API & Security Layer (`backend/app/api/`, `backend/app/auth/rbac.py`)**: FastAPI routers protected by HMAC-SHA256 Bearer tokens and role-based access control (`requester`, `product_manager`, `engineer`, `admin`).
+- **Autonomous Agent & Tool Layer (`backend/app/agent/`, `backend/app/llm/`)**: Bounded ReAct orchestrator (`intake_triage`, `bug_investigator`, `product_manager`) backed by `LLMClient` (with explicit Replay Mode fallback) and a Pydantic-validated `ToolRegistry`.
+- **Isolated Sandbox (`backend/app/sandbox_security.py`, `sandbox_app/`)**: Enforces path canonicalisation, symlink rejection, `?mode=ro` read-only SQLite queries, and `shell=False` allowlisted commands (`pytest`, local `fix/case-*` Git branches).
+- **Persistence & Auditability (`backend/app/db/`)**: SQLite in WAL mode with `knowledge_fts` FTS5 search and `BEFORE UPDATE` / `BEFORE DELETE` triggers enforcing append-only `audit_events`.
+
+For full module details, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/SECURITY.md](docs/SECURITY.md).
+
 ## Key Capabilities
 
 - **Dynamic Intake & Multi-Turn Context (`CaseConsole`)**: Maintains structured `CaseWorkingMemory` (`known_facts_json`, `assumptions_json`, `open_questions_json`, `missing_dimensions_json`, `sufficiency_score`) alongside conversation history.
